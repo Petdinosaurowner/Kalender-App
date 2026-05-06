@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f0f12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>KalenderApp</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+--bg0:#0f0f12;--bg1:#17171c;--bg2:#1e1e26;--bg3:#26262f;--bg4:#2e2e3a;
+--text1:#f0f0f5;--text2:#a8a8b8;--text3:#6a6a80;
+--acc:#6c6cff;--acc2:#4f4fcc;
+--border:#2e2e3a;--card:#1a1a22;
+--green:#3dd68c;--red:#ff6b6b;--orange:#ffa94d;--pink:#f06aff;--cyan:#4ecdc4;--yellow:#ffe66d;
+--radius:12px;--radius-sm:8px;
+}
+html,body{height:100%;background:var(--bg0)}
+body{color:var(--text1);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;overflow:hidden;display:flex;justify-content:center}
+button{cursor:pointer;border:none;background:none;color:inherit;font-family:inherit;font-size:inherit}
+.app{display:flex;flex-direction:column;height:100%;width:100%;max-width:480px;background:var(--bg0);position:relative}
+.header{background:var(--bg1);padding:env(safe-area-inset-top,12px) 16px 8px;border-bottom:1px solid var(--border);flex-shrink:0}
+.header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.app-title{font-size:18px;font-weight:700;color:var(--text1);letter-spacing:-0.3px}
+.header-nav{display:flex;gap:8px;align-items:center}
+.nav-btn{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 10px;font-size:12px;color:var(--text2);transition:all 0.15s}
+.nav-btn:hover,.nav-btn.active{background:var(--acc);color:#fff;border-color:var(--acc)}
+.view-selector{display:flex;gap:4px;margin-bottom:0}
+.view-btn{flex:1;padding:6px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;color:var(--text2);transition:all 0.15s}
+.view-btn.active{background:var(--acc);color:#fff;border-color:var(--acc)}
+.period-nav{display:flex;align-items:center;justify-content:space-between;padding:8px 0 4px}
+.period-label{font-size:14px;font-weight:600;color:var(--text1)}
+.period-arrow{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:4px 10px;color:var(--text2);font-size:16px;transition:all 0.15s}
+.content{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column}
+.content.month-mode{overflow:hidden}
+.content::-webkit-scrollbar{width:3px}
+.content::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px}
+.tab-bar{display:flex;background:var(--bg1);border-top:1px solid var(--border);flex-shrink:0;padding-bottom:env(safe-area-inset-bottom,0)}
+.tab{flex:1;padding:10px 4px 8px;text-align:center;font-size:10px;color:var(--text3);transition:all 0.15s}
+.tab.active{color:var(--acc)}
+.tab-icon{font-size:18px;display:block;margin-bottom:2px}
+.week-grid{padding:0}
+.week-header{display:grid;grid-template-columns:44px repeat(7,1fr);background:var(--bg1);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+.week-header-day{text-align:center;padding:6px 2px;font-size:10px;color:var(--text2)}
+.week-header-day.today-col{color:var(--acc);font-weight:700}
+.week-header-day .day-num{font-size:13px;font-weight:600;display:block;width:24px;height:24px;line-height:24px;margin:2px auto 0;border-radius:50%}
+.week-header-day.today-col .day-num{background:var(--acc);color:#fff}
+.week-time-col{font-size:9px;color:var(--text3);text-align:right;padding-right:4px;padding-top:2px;border-right:1px solid var(--border)}
+.week-row{display:grid;grid-template-columns:44px repeat(7,1fr);border-bottom:1px solid var(--border);min-height:42px}
+.week-cell{border-left:1px solid var(--border);position:relative;min-height:42px}
+.week-event{border-radius:4px;padding:2px 3px;font-size:9px;font-weight:600;margin:1px 2px;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.month-grid-header{display:grid;grid-template-columns:repeat(7,1fr);background:var(--bg1);border-bottom:1px solid var(--border)}
+.month-grid-header div{text-align:center;font-size:10px;color:var(--text2);font-weight:600;padding:4px 2px}
+.month-view-wrapper{display:flex;flex-direction:column;height:100%}
+.month-grid{display:grid;grid-template-columns:repeat(7,1fr);flex:1;grid-auto-rows:1fr}
+.month-cell{border-right:1px solid var(--border);border-bottom:1px solid var(--border);padding:3px 2px;cursor:pointer;transition:background 0.1s;overflow:hidden}
+.month-cell:hover{background:var(--bg2)}
+.month-cell.other-month .day-label{color:var(--text3)}
+.month-cell.today .day-label{background:var(--acc);color:#fff;border-radius:50%;width:18px;height:18px;line-height:18px;text-align:center}
+.day-label{font-size:10px;font-weight:600;color:var(--text2);margin-bottom:1px;display:inline-block}
+.month-event-dot{height:12px;border-radius:2px;margin:1px 0;padding:0 2px;font-size:8px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;line-height:12px}
+.more-events{font-size:8px;color:var(--text3)}
+.year-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px}
+.mini-month{background:var(--bg1);border:1px solid var(--border);border-radius:var(--radius);padding:8px;cursor:pointer;transition:all 0.15s}
+.mini-month:hover{border-color:var(--acc)}
+.mini-month-title{font-size:11px;font-weight:600;text-align:center;margin-bottom:4px;color:var(--text1)}
+.mini-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:1px}
+.mini-day{font-size:8px;text-align:center;height:14px;line-height:14px;border-radius:2px;color:var(--text3)}
+.mini-day.has-event{color:var(--acc);font-weight:700}
+.mini-day.today{background:var(--acc);color:#fff;border-radius:50%}
+.mini-day.header{color:var(--text2);font-size:7px;font-weight:600}
+.cal-list{padding:12px}
+.cal-item{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg1);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px}
+.cal-dot{width:14px;height:14px;border-radius:50%;flex-shrink:0}
+.cal-name{flex:1;font-size:13px;color:var(--text1)}
+.color-picker-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.color-swatch{width:20px;height:20px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all 0.15s}
+.color-swatch.selected{border-color:#fff;transform:scale(1.15)}
+.section-title{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin:12px 0 8px}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:100;display:flex;align-items:flex-end;justify-content:center}
+.modal{background:var(--bg1);border-radius:var(--radius) var(--radius) 0 0;width:100%;max-width:480px;max-height:90vh;overflow-y:auto;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0))}
+.modal-handle{width:36px;height:4px;background:var(--bg4);border-radius:2px;margin:0 auto 16px}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:16px;color:var(--text1)}
+.form-group{margin-bottom:14px}
+.form-label{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;display:block}
+.form-input{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;color:var(--text1);font-family:inherit;font-size:14px;outline:none}
+.form-input:focus{border-color:var(--acc)}
+.form-select{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;color:var(--text1);font-family:inherit;font-size:14px;outline:none;appearance:none}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
+.toggle{width:44px;height:24px;background:var(--bg4);border-radius:12px;position:relative;cursor:pointer;transition:background 0.2s}
+.toggle.on{background:var(--acc)}
+.toggle-thumb{width:20px;height:20px;background:#fff;border-radius:50%;position:absolute;top:2px;left:2px;transition:left 0.2s}
+.toggle.on .toggle-thumb{left:22px}
+.btn-primary{width:100%;padding:13px;background:var(--acc);color:#fff;border-radius:var(--radius);font-size:15px;font-weight:600;margin-top:16px;transition:all 0.15s}
+.btn-secondary{width:100%;padding:11px;background:var(--bg3);color:var(--text2);border-radius:var(--radius);font-size:14px;margin-top:8px;border:1px solid var(--border)}
+.sem-header{background:var(--bg1);padding:10px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;cursor:pointer}
+.sem-title{font-size:13px;font-weight:700;color:var(--text1)}
+.sem-badge{background:var(--bg3);color:var(--text2);font-size:11px;padding:2px 8px;border-radius:10px}
+.sem-events{padding:8px 12px}
+.study-event{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:var(--bg1);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px;cursor:pointer}
+.study-event-color{width:4px;border-radius:2px;align-self:stretch;flex-shrink:0;min-height:36px}
+.study-event-info{flex:1;min-width:0}
+.study-event-title{font-size:13px;font-weight:600;color:var(--text1);margin-bottom:2px}
+.study-event-time{font-size:11px;color:var(--text2)}
+.study-event-repeat{font-size:10px;color:var(--text3);margin-top:2px}
+.add-to-sem-btn{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 12px;font-size:12px;color:var(--text2);width:100%;margin-top:4px;margin-bottom:8px}
+.fab{position:fixed;bottom:calc(62px + env(safe-area-inset-bottom,0));right:16px;width:52px;height:52px;background:var(--acc);border-radius:50%;font-size:24px;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(108,108,255,0.4);z-index:50}
+.notif-dot{width:8px;height:8px;background:var(--red);border-radius:50%;position:absolute;top:8px;right:calc(50% - 20px)}
+.chip-row{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:5px 12px;border-radius:20px;font-size:12px;background:var(--bg3);color:var(--text2);border:1px solid var(--border);cursor:pointer;transition:all 0.15s}
+.chip.selected{background:var(--acc);color:#fff;border-color:var(--acc)}
+.delete-btn{background:rgba(255,107,107,0.15);color:var(--red);border:1px solid rgba(255,107,107,0.3);border-radius:var(--radius);padding:11px;font-size:14px;width:100%;margin-top:16px}
+.event-detail-color-bar{height:4px;border-radius:2px;margin-bottom:16px}
+.event-detail-title{font-size:20px;font-weight:700;margin-bottom:8px}
+.event-detail-row{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);align-items:center}
+.event-detail-icon{font-size:16px;width:24px;text-align:center;color:var(--text2)}
+.event-detail-text{font-size:13px;color:var(--text2)}
+.empty-state{text-align:center;padding:40px 20px;color:var(--text3)}
+.empty-icon{font-size:40px;margin-bottom:12px;display:block;opacity:0.4}
+.install-banner{background:linear-gradient(135deg,var(--acc),var(--acc2));padding:10px 16px;display:flex;align-items:center;gap:10px;font-size:12px;color:#fff}
+.install-banner button{background:rgba(255,255,255,0.2);border-radius:6px;padding:5px 12px;font-size:11px;color:#fff;font-weight:600}
+.google-sign-in-btn{display:flex;align-items:center;gap:10px;background:#fff;color:#3c4043;border:1px solid #dadce0;border-radius:var(--radius);padding:10px 16px;font-size:14px;font-weight:500;width:100%;margin-bottom:12px;transition:all 0.15s}
+.google-sign-in-btn:hover{background:#f8f9fa;box-shadow:0 1px 3px rgba(0,0,0,0.2)}
+.google-sign-in-btn svg{flex-shrink:0}
+.google-account-card{display:flex;align-items:center;gap:12px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:12px}
+.google-avatar{width:36px;height:36px;border-radius:50%;background:var(--acc);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;overflow:hidden}
+.google-avatar img{width:100%;height:100%;object-fit:cover}
+.google-account-info{flex:1;min-width:0}
+.google-account-name{font-size:13px;font-weight:600;color:var(--text1)}
+.google-account-email{font-size:11px;color:var(--text2);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.google-cal-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.google-cal-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.google-disconnect-btn{background:rgba(255,107,107,0.1);color:var(--red);border:1px solid rgba(255,107,107,0.25);border-radius:var(--radius-sm);padding:6px 12px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<div id="installBanner" style="display:none" class="install-banner">
+  <span style="flex:1">📲 Zum Startbildschirm hinzufügen für App-Erfahrung</span>
+  <button onclick="installApp()">Installieren</button>
+  <button onclick="document.getElementById('installBanner').style.display='none'" style="background:none;opacity:0.6">✕</button>
+</div>
+<div class="header">
+  <div class="header-top">
+    <span class="app-title" id="headerTitle">📅 Kalender</span>
+    <div class="header-nav">
+      <button class="nav-btn" onclick="goToday()">Heute</button>
+      <button class="nav-btn" onclick="openModal('add')">+ Neu</button>
+    </div>
+  </div>
+  <div id="viewSelectorWrapper">
+    <div class="view-selector">
+      <button class="view-btn active" id="vWeek" onclick="setView('week')">Woche</button>
+      <button class="view-btn" id="vMonth" onclick="setView('month')">Monat</button>
+      <button class="view-btn" id="vYear" onclick="setView('year')">Jahr</button>
+    </div>
+    <div class="period-nav">
+      <button class="period-arrow" onclick="navigate(-1)">&#8249;</button>
+      <span class="period-label" id="periodLabel"></span>
+      <button class="period-arrow" onclick="navigate(1)">&#8250;</button>
+    </div>
+  </div>
+</div>
+<div class="content" id="mainContent"></div>
+<div class="tab-bar">
+  <button class="tab active" id="tabKal" onclick="switchTab('calendar')"><span class="tab-icon">📅</span>Kalender</button>
+  <button class="tab" id="tabStudy" onclick="switchTab('study')"><span class="tab-icon">🎓</span>Studium</button>
+  <button class="tab" id="tabCals" onclick="switchTab('cals')"><span class="tab-icon">🎨</span>Kalender</button>
+  <button class="tab" id="tabNotif" onclick="switchTab('notif')" style="position:relative"><span class="tab-icon">🔔</span>Alarm<div class="notif-dot" id="notifDot" style="display:none"></div></button>
+</div>
+<button class="fab" onclick="openModal('add')" id="fabBtn">+</button>
+<div id="modalContainer"></div>
+</div>
+
+<script>
+const COLORS=['#6c6cff','#3dd68c','#ff6b6b','#ffa94d','#f06aff','#4ecdc4','#ffe66d','#ff9a9e','#a8edea','#fd79a8'];
+const REPEAT_OPTS=['Keine','Täglich','Wöchentlich','Monatlich','Ganzes Semester'];
+const WEEKDAYS=['Mo','Di','Mi','Do','Fr','Sa','So'];
+const MONTHS_SHORT=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const MONTHS_LONG=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+
+let today=new Date();
+let currentDate=new Date();
+let currentView='week';
+let currentTab='calendar';
+let deferredPrompt=null;
+
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();
+  deferredPrompt=e;
+  document.getElementById('installBanner').style.display='flex';
+});
+
+function installApp(){
+  if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;document.getElementById('installBanner').style.display='none';}
+  else{alert('Tippe auf das Menü deines Browsers → "Zum Startbildschirm hinzufügen"');}
+}
+
+// Data – wird aus localStorage wiederhergestellt
+let calendars=[];
+
+let semesters=[
+  {id:1,name:'Semester 1 – WS 2023/24',collapsed:true,start:'2023-10-01',end:'2024-03-31'},
+  {id:2,name:'Semester 2 – SS 2024',collapsed:true,start:'2024-04-01',end:'2024-09-30'},
+  {id:3,name:'Semester 3 – WS 2024/25',collapsed:true,start:'2024-10-01',end:'2025-03-31'},
+  {id:4,name:'Semester 4 – SS 2025',collapsed:false,start:'2025-04-01',end:'2025-09-30'},
+];
+
+function mkEv(y,m,d2,h,min,label,calId,repeat,notif,color){
+  return{id:'e'+Math.random().toString(36).slice(2),title:label,date:new Date(y,m-1,d2,h||9,min||0),calId,repeat:repeat||'Keine',notification:notif||false,color:color||null};
+}
+
+let events=[];
+let studyEvents=[];
+let notifications=[];
+
+// ── Persistenz ──────────────────────────────────────────────────────────────
+function saveData(){
+  try{
+    // Termine: Date-Objekte zu ISO-Strings
+    let evSave=events.map(e=>({...e,date:e.date.toISOString()}));
+    localStorage.setItem('kal_events',JSON.stringify(evSave));
+    localStorage.setItem('kal_studyEvents',JSON.stringify(studyEvents));
+    localStorage.setItem('kal_calendars',JSON.stringify(calendars));
+    localStorage.setItem('kal_semesters',JSON.stringify(semesters));
+    localStorage.setItem('kal_notifications',JSON.stringify(notifications));
+    if(window._googleUser) localStorage.setItem('kal_googleUser',JSON.stringify(window._googleUser));
+    if(window._googleCals&&window._googleCals.length) localStorage.setItem('kal_googleCals',JSON.stringify(window._googleCals));
+    if(window._googleToken) localStorage.setItem('kal_googleToken',window._googleToken);
+  }catch(e){console.warn('saveData:',e);}
+}
+
+function loadData(){
+  try{
+    let evRaw=localStorage.getItem('kal_events');
+    if(evRaw) events=JSON.parse(evRaw).map(e=>({...e,date:new Date(e.date)}));
+    let seRaw=localStorage.getItem('kal_studyEvents');
+    if(seRaw) studyEvents=JSON.parse(seRaw);
+    let calRaw=localStorage.getItem('kal_calendars');
+    if(calRaw) calendars=JSON.parse(calRaw);
+    let semRaw=localStorage.getItem('kal_semesters');
+    if(semRaw) semesters=JSON.parse(semRaw);
+    let notRaw=localStorage.getItem('kal_notifications');
+    if(notRaw) notifications=JSON.parse(notRaw);
+    // Google Session wiederherstellen
+    let gu=localStorage.getItem('kal_googleUser');
+    if(gu) window._googleUser=JSON.parse(gu);
+    let gc=localStorage.getItem('kal_googleCals');
+    if(gc) window._googleCals=JSON.parse(gc);
+    let gt=localStorage.getItem('kal_googleToken');
+    if(gt) window._googleToken=gt;
+  }catch(e){console.warn('loadData:',e);}
+}
+// ────────────────────────────────────────────────────────────────────────────
+
+function sameDay(a,b){return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate()}
+function isToday(d){return sameDay(d,today)}
+function fmt(d){return d.getDate()+'.'+(d.getMonth()+1)+'.'+d.getFullYear()}
+function fmtTime(d){return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function getVisibleCals(){return calendars.filter(c=>c.visible)}
+function getCalColor(calId,override){if(override)return override;let c=calendars.find(c=>c.id===calId);return c?c.color:'#6c6cff'}
+function getTextColor(hex){let r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return(r*299+g*587+b*114)/1000>128?'#111':'#fff'}
+
+function getEventsForDay(dt){
+  let visIds=getVisibleCals().map(c=>c.id);
+  let visGoogleIds=new Set((window._googleCals||[]).filter(gc=>gc.visible!==false).map(gc=>gc.id));
+  return events.filter(e=>{
+    // Google-Event
+    if(e.googleCalId) return visGoogleIds.has(e.googleCalId) && sameDay(e.date,dt);
+    if(!visIds.includes(e.calId))return false;
+    if(sameDay(e.date,dt))return true;
+    if(e.repeat==='Täglich')return e.date<=dt;
+    if(e.repeat==='Wöchentlich'){let diff=Math.floor((dt-e.date)/(7*24*3600*1000));return diff>=0&&sameDay(new Date(e.date.getTime()+diff*7*24*3600*1000),dt);}
+    if(e.repeat==='Monatlich'){return e.date.getDate()===dt.getDate()&&(dt>=e.date);}
+    return false;
+  });
+}
+
+function toggleGoogleCal(idx){
+  if(window._googleCals&&window._googleCals[idx]){
+    window._googleCals[idx].visible=window._googleCals[idx].visible===false?true:false;
+    saveData();render();
+  }
+}
+
+async function refreshGoogleCals(){
+  if(!window._googleToken){startGoogleSignIn();return;}
+  await fetchGoogleCalendars();
+  saveData();render();
+}
+
+function getWeekStart(d){let dt=new Date(d);let day=dt.getDay();let diff=day===0?-6:1-day;dt.setDate(dt.getDate()+diff);dt.setHours(0,0,0,0);return dt;}
+
+function navigate(dir){
+  if(currentView==='week')currentDate.setDate(currentDate.getDate()+dir*7);
+  else if(currentView==='month')currentDate.setMonth(currentDate.getMonth()+dir);
+  else currentDate.setFullYear(currentDate.getFullYear()+dir);
+  render();
+}
+function goToday(){currentDate=new Date();render();}
+function setView(v){
+  currentView=v;
+  ['vWeek','vMonth','vYear'].forEach(id=>document.getElementById(id).classList.remove('active'));
+  document.getElementById(v==='week'?'vWeek':v==='month'?'vMonth':'vYear').classList.add('active');
+  render();
+}
+
+function switchTab(tab){
+  currentTab=tab;
+  ['tabKal','tabStudy','tabCals','tabNotif'].forEach(id=>document.getElementById(id).classList.remove('active'));
+  let map={calendar:'tabKal',study:'tabStudy',cals:'tabCals',notif:'tabNotif'};
+  document.getElementById(map[tab]).classList.add('active');
+  let wrapper=document.getElementById('viewSelectorWrapper');
+  let fab=document.getElementById('fabBtn');
+  if(tab==='calendar'||tab==='study'){wrapper.style.display='';fab.style.display='';document.getElementById('headerTitle').textContent=tab==='calendar'?'📅 Kalender':'🎓 Studienplan';}
+  else{wrapper.style.display='none';fab.style.display='none';document.getElementById('headerTitle').textContent=tab==='cals'?'🎨 Meine Kalender':'🔔 Benachrichtigungen';}
+  render();
+}
+
+function updatePeriodLabel(){
+  let label='';
+  if(currentView==='week'){let ws=getWeekStart(currentDate);let we=new Date(ws);we.setDate(we.getDate()+6);label=fmt(ws)+' – '+fmt(we);}
+  else if(currentView==='month')label=MONTHS_LONG[currentDate.getMonth()]+' '+currentDate.getFullYear();
+  else label='Jahr '+currentDate.getFullYear();
+  let el=document.getElementById('periodLabel');if(el)el.textContent=label;
+}
+
+function render(){
+  updatePeriodLabel();
+  let c=document.getElementById('mainContent');
+  let isMonth=(currentTab==='calendar'&&currentView==='month');
+  c.classList.toggle('month-mode',isMonth);
+  if(currentTab==='calendar'){if(currentView==='week')c.innerHTML=renderWeek();else if(currentView==='month')c.innerHTML=renderMonth();else c.innerHTML=renderYear();}
+  else if(currentTab==='study')c.innerHTML=renderStudy();
+  else if(currentTab==='cals')c.innerHTML=renderCalsList();
+  else c.innerHTML=renderNotifications();
+}
+
+function renderWeek(){
+  let ws=getWeekStart(currentDate);
+  let days=[];for(let i=0;i<7;i++){let d=new Date(ws);d.setDate(ws.getDate()+i);days.push(d);}
+  let hours=[7,8,9,10,11,12,13,14,15,16,17,18,19,20];
+  let h='<div class="week-header"><div style="border-right:1px solid var(--border);padding:6px 2px;font-size:9px;color:var(--text3)"></div>';
+  days.forEach((d,i)=>{let cls='week-header-day'+(isToday(d)?' today-col':'');h+=`<div class="${cls}"><span style="font-size:9px">${WEEKDAYS[i]}</span><span class="day-num">${d.getDate()}</span></div>`;});
+  h+='</div>';
+  hours.forEach(hr=>{
+    h+=`<div class="week-row"><div class="week-time-col">${hr}:00</div>`;
+    days.forEach(d=>{
+      let evts=getEventsForDay(d).filter(e=>e.date.getHours()===hr);
+      let col=isToday(d)?'background:rgba(108,108,255,0.05)':'';
+      h+=`<div class="week-cell" style="${col}">`;
+      evts.forEach(e=>{let bg=getCalColor(e.calId,e.color);let tc=getTextColor(bg);h+=`<div class="week-event" style="background:${bg};color:${tc}" onclick="showEvent('${e.id}')">${e.title}</div>`;});
+      h+='</div>';
+    });
+    h+='</div>';
+  });
+  return h;
+}
+
+function renderMonth(){
+  let y=currentDate.getFullYear(),m=currentDate.getMonth();
+  let first=new Date(y,m,1);let startDay=first.getDay()===0?6:first.getDay()-1;
+  let daysInMonth=new Date(y,m+1,0).getDate();let cells=[];
+  for(let i=0;i<startDay;i++){let d=new Date(y,m,1-startDay+i);cells.push({d,other:true});}
+  for(let i=1;i<=daysInMonth;i++)cells.push({d:new Date(y,m,i),other:false});
+  while(cells.length%7!==0){let d=new Date(y,m+1,cells.length-startDay-daysInMonth+1);cells.push({d,other:true});}
+  let h='<div class="month-view-wrapper"><div class="month-grid-header">'+WEEKDAYS.map(w=>`<div>${w}</div>`).join('')+'</div><div class="month-grid">';
+  cells.forEach(({d,other})=>{
+    let evts=getEventsForDay(d);let cls='month-cell'+(other?' other-month':'')+(isToday(d)?' today':'');
+    h+=`<div class="${cls}" onclick="currentDate=new Date(${d.getFullYear()},${d.getMonth()},${d.getDate()});setView('week')"><span class="day-label">${d.getDate()}</span>`;
+    evts.slice(0,2).forEach(e=>{let bg=getCalColor(e.calId,e.color);let tc=getTextColor(bg);h+=`<div class="month-event-dot" style="background:${bg};color:${tc}">${e.title}</div>`;});
+    if(evts.length>2)h+=`<div class="more-events">+${evts.length-2}</div>`;
+    h+='</div>';
+  });
+  return h+'</div></div>';
+}
+
+function renderYear(){
+  let y=currentDate.getFullYear();let h='<div class="year-grid">';
+  for(let m=0;m<12;m++){
+    let first=new Date(y,m,1);let startDay=first.getDay()===0?6:first.getDay()-1;let daysInMonth=new Date(y,m+1,0).getDate();
+    h+=`<div class="mini-month" onclick="currentDate=new Date(${y},${m},1);setView('month')"><div class="mini-month-title">${MONTHS_SHORT[m]} ${y}</div><div class="mini-grid">`;
+    WEEKDAYS.forEach(w=>h+=`<div class="mini-day header">${w[0]}</div>`);
+    for(let i=0;i<startDay;i++)h+='<div class="mini-day"></div>';
+    for(let day=1;day<=daysInMonth;day++){let dt=new Date(y,m,day);let hasEv=getEventsForDay(dt).length>0;let cls='mini-day'+(hasEv?' has-event':'')+(isToday(dt)?' today':'');h+=`<div class="${cls}">${day}</div>`;}
+    h+='</div></div>';
+  }
+  return h+'</div>';
+}
+
+function renderStudy(){
+  let h='';
+  semesters.forEach(sem=>{
+    let semEvts=studyEvents.filter(e=>e.semId===sem.id);
+    h+=`<div class="sem-header" onclick="toggleSem(${sem.id})"><span class="sem-title">${sem.name}</span><div style="display:flex;gap:8px;align-items:center"><span class="sem-badge">${semEvts.length} Termine</span><span style="color:var(--text3);font-size:14px">${sem.collapsed?'›':'⌄'}</span></div></div>`;
+    if(!sem.collapsed){
+      h+=`<div class="sem-events">`;
+      semEvts.forEach(e=>{
+        h+=`<div class="study-event" onclick="showStudyEvent('${e.id}')"><div class="study-event-color" style="background:${e.color}"></div><div class="study-event-info"><div class="study-event-title">${e.title}</div><div class="study-event-time">${e.day?e.day+', ':''} ${e.time} · ${e.duration}</div>${e.repeat!=='Keine'?`<div class="study-event-repeat">↻ ${e.repeat}${e.notification?' · 🔔':''}</div>`:''}</div>${e.notification?'<span style="font-size:13px;align-self:flex-start">🔔</span>':''}</div>`;
+      });
+      h+=`<button class="add-to-sem-btn" onclick="openModal('addStudy',${sem.id})">+ Termin hinzufügen</button></div>`;
+    }
+  });
+  h+=`<div style="padding:12px"><button class="btn-primary" onclick="addNewSemester()">+ Neues Semester</button></div>`;
+  return h;
+}
+
+function renderCalsList(){
+  let googleSection='';
+  if(window._googleUser){
+    let u=window._googleUser;
+    let gcals=window._googleCals||[];
+    googleSection=`<div class="google-account-card"><div class="google-avatar">${u.picture?`<img src="${u.picture}" />`:'👤'}</div><div class="google-account-info"><div class="google-account-name">${u.name}</div><div class="google-account-email">${u.email}</div></div><button class="google-disconnect-btn" onclick="googleSignOut()">Abmelden</button></div>`;
+    if(gcals.length){
+      googleSection+=`<div class="section-title">Google Kalender</div>`;
+      gcals.forEach((gc,idx)=>{
+        let swatches=COLORS.map(col=>`<div class="color-swatch${gc.color===col?' selected':''}" style="background:${col}" onclick="changeGoogleCalColor(${idx},'${col}')"></div>`).join('');
+        googleSection+=`<div class="cal-item"><div class="cal-dot" style="background:${gc.color}"></div><div style="flex:1"><div class="cal-name">${gc.name}</div><div class="color-picker-row">${swatches}</div></div><button onclick="toggleGoogleCal(${idx})" style="font-size:20px;color:${gc.visible!==false?'var(--green)':'var(--text3)'}">${gc.visible!==false?'✓':'○'}</button></div>`;
+      });
+      googleSection+=`<button class="btn-secondary" style="margin-bottom:8px" onclick="refreshGoogleCals()">↻ Kalender aktualisieren</button>`;
+    }
+  } else {
+    googleSection=`<div class="section-title" style="margin-top:0">Google Konto</div><button class="google-sign-in-btn" onclick="startGoogleSignIn()"><svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M16.51 8H8.98v3h4.3c-.18 1-.74 1.48-1.6 2.04v2.01h2.6a7.8 7.8 0 0 0 2.38-5.88c0-.57-.05-.66-.15-1.18z"/><path fill="#34A853" d="M8.98 17c2.16 0 3.97-.72 5.3-1.94l-2.6-2.04a4.8 4.8 0 0 1-7.18-2.54H1.83v2.07A8 8 0 0 0 8.98 17z"/><path fill="#FBBC05" d="M4.5 10.48A4.8 4.8 0 0 1 4.5 7.5V5.43H1.83a8 8 0 0 0 0 7.14l2.67-2.09z"/><path fill="#EA4335" d="M8.98 3.58c1.32 0 2.5.45 3.43 1.35l2.54-2.54A8 8 0 0 0 1.83 5.43L4.5 7.5c.65-1.96 2.5-3.92 4.48-3.92z"/></svg>Mit Google anmelden</button><p style="font-size:11px;color:var(--text3);margin-bottom:12px">Melde dich an, um deine Google Kalender zu importieren.</p>`;
+  }
+  let h='<div class="cal-list">'+googleSection;
+  if(calendars.filter(c=>!c.shared).length){
+    h+='<div class="section-title">Meine Kalender</div>';
+    calendars.filter(c=>!c.shared).forEach(c=>{h+=renderCalItem(c);});
+  }
+  if(calendars.filter(c=>c.shared).length){
+    h+='<div class="section-title">Geteilte Kalender</div>';
+    calendars.filter(c=>c.shared).forEach(c=>{h+=renderCalItem(c);});
+  }
+  h+=`<button class="btn-primary" style="margin-top:16px" onclick="addCalendar()">+ Kalender hinzufügen</button></div>`;
+  return h;
+}
+
+function renderCalItem(c){
+  let swatches=COLORS.map(col=>`<div class="color-swatch${c.color===col?' selected':''}" style="background:${col}" onclick="changeCalColor(${c.id},'${col}')"></div>`).join('');
+  return`<div class="cal-item"><div class="cal-dot" style="background:${c.color}"></div><div style="flex:1"><div class="cal-name">${c.name} ${c.shared?'<span style="font-size:10px;color:var(--text3)">geteilt</span>':''}</div><div class="color-picker-row">${swatches}</div></div><button onclick="toggleCal(${c.id})" style="font-size:20px;color:${c.visible?'var(--green)':'var(--text3)'}">${c.visible?'✓':'○'}</button></div>`;
+}
+
+function renderNotifications(){
+  document.getElementById('notifDot').style.display=notifications.length?'block':'none';
+  if(!notifications.length)return`<div class="empty-state"><span class="empty-icon">🔕</span><div style="font-size:14px;color:var(--text2)">Keine Benachrichtigungen</div></div>`;
+  let h='<div style="padding:12px">';
+  notifications.forEach((n,i)=>{h+=`<div style="display:flex;gap:10px;padding:12px;background:var(--bg1);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px"><span style="font-size:18px">${n.icon||'🔔'}</span><div style="flex:1"><div style="font-size:13px;font-weight:600">${n.title}</div><div style="font-size:11px;color:var(--text2);margin-top:2px">${n.text}</div></div><button onclick="removeNotif(${i})" style="color:var(--text3);font-size:18px;align-self:flex-start">×</button></div>`;});
+  return h+'</div>';
+}
+
+function toggleSem(id){let s=semesters.find(s=>s.id===id);if(s)s.collapsed=!s.collapsed;saveData();render();}
+function toggleCal(id){let c=calendars.find(c=>c.id===id);if(c)c.visible=!c.visible;saveData();render();}
+function changeCalColor(id,color){let c=calendars.find(c=>c.id===id);if(c)c.color=color;saveData();render();}
+function changeGoogleCalColor(idx,color){if(window._googleCals&&window._googleCals[idx]){window._googleCals[idx].color=color;saveData();render();}}
+function removeNotif(i){notifications.splice(i,1);saveData();render();}
+
+function showEvent(id){
+  let e=events.find(ev=>ev.id===id);if(!e)return;
+  let c=calendars.find(c=>c.id===e.calId);let bg=getCalColor(e.calId,e.color);
+  let html=`<div class="modal-overlay" onclick="closeModal(event)"><div class="modal" onclick="event.stopPropagation()"><div class="modal-handle"></div><div class="event-detail-color-bar" style="background:${bg}"></div><div class="event-detail-title">${e.title}</div><div class="event-detail-row"><span class="event-detail-icon">📅</span><span class="event-detail-text">${fmt(e.date)}</span></div><div class="event-detail-row"><span class="event-detail-icon">🕐</span><span class="event-detail-text">${fmtTime(e.date)} Uhr</span></div><div class="event-detail-row"><span class="event-detail-icon">📋</span><span class="event-detail-text">${c?c.name:'Unbekannt'}</span></div><div class="event-detail-row"><span class="event-detail-icon">↻</span><span class="event-detail-text">${e.repeat}</span></div><div class="event-detail-row"><span class="event-detail-icon">🔔</span><span class="event-detail-text">Benachrichtigung: ${e.notification?'An':'Aus'}</span></div><div style="display:flex;gap:8px;margin-top:16px"><button onclick="closeModal()" class="btn-secondary" style="flex:1;margin:0">Schließen</button><button onclick="deleteEvent('${e.id}')" class="delete-btn" style="flex:1;margin:0">Löschen</button></div></div></div>`;
+  document.getElementById('modalContainer').innerHTML=html;
+}
+
+function showStudyEvent(id){
+  let e=studyEvents.find(se=>se.id===id);if(!e)return;
+  let sem=semesters.find(s=>s.id===e.semId);
+  let html=`<div class="modal-overlay" onclick="closeModal(event)"><div class="modal" onclick="event.stopPropagation()"><div class="modal-handle"></div><div class="event-detail-color-bar" style="background:${e.color}"></div><div class="event-detail-title">${e.title}</div><div class="event-detail-row"><span class="event-detail-icon">🎓</span><span class="event-detail-text">${sem?sem.name:'Unbekannt'}</span></div><div class="event-detail-row"><span class="event-detail-icon">📅</span><span class="event-detail-text">${e.day?e.day+', ':''} ${e.time}</span></div><div class="event-detail-row"><span class="event-detail-icon">⏱</span><span class="event-detail-text">${e.duration}</span></div><div class="event-detail-row"><span class="event-detail-icon">↻</span><span class="event-detail-text">${e.repeat}</span></div><div class="event-detail-row"><span class="event-detail-icon">🔔</span><span class="event-detail-text">Benachrichtigung: ${e.notification?'An':'Aus'}</span></div><div style="display:flex;gap:8px;margin-top:16px"><button onclick="closeModal()" class="btn-secondary" style="flex:1;margin:0">Schließen</button><button onclick="deleteStudyEvent('${e.id}')" class="delete-btn" style="flex:1;margin:0">Löschen</button></div></div></div>`;
+  document.getElementById('modalContainer').innerHTML=html;
+}
+
+function deleteEvent(id){events=events.filter(e=>e.id!==id);saveData();closeModal();render();}
+function deleteStudyEvent(id){studyEvents=studyEvents.filter(e=>e.id!==id);saveData();closeModal();render();}
+
+function openModal(type,extra){
+  window._selectedRepeat='Keine';window._selectedColor=null;window._selectedDay=null;window._selectedNotifTime='none';
+  if(type==='add')showAddModal();
+  else if(type==='addStudy')showAddStudyModal(extra);
+}
+
+function showAddModal(){
+  let calOpts=calendars.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+  let swatches=COLORS.map(col=>`<div class="color-swatch" style="background:${col}" id="sw_${col.slice(1)}" onclick="selectEventColor('${col}')"></div>`).join('');
+  let html=`<div class="modal-overlay" onclick="closeModal(event)"><div class="modal" onclick="event.stopPropagation()"><div class="modal-handle"></div><div class="modal-title">Neuer Termin</div><div class="form-group"><label class="form-label">Titel</label><input class="form-input" id="evTitle" placeholder="Terminname..." /></div><div class="form-group"><label class="form-label">Datum</label><input class="form-input" type="date" id="evDate" value="${today.toISOString().slice(0,10)}" /></div><div class="form-group"><label class="form-label">Uhrzeit</label><input class="form-input" type="time" id="evTime" value="09:00" /></div><div class="form-group"><label class="form-label">Kalender</label><select class="form-select" id="evCal">${calOpts}</select></div><div class="form-group"><label class="form-label">Farbe</label><div class="color-picker-row">${swatches}</div></div><div class="form-group"><label class="form-label">Wiederholung</label><div class="chip-row">${['Keine','Täglich','Wöchentlich','Monatlich'].map(o=>`<div class="chip${o==='Keine'?' selected':''}" id="rchip_${o}" onclick="selectRepeat('${o}')">${o}</div>`).join('')}</div></div><div class="form-group"><label class="form-label">🔔 Benachrichtigung</label><div class="chip-row">${[['Keine','none'],['Bei Termin','0'],['5 Min vorher','5'],['15 Min vorher','15'],['30 Min vorher','30'],['1 Std vorher','60'],['1 Tag vorher','1440']].map(([label,val])=>`<div class="chip${val==='none'?' selected':''}" id="nchip_${val}" onclick="selectNotifTime('${val}')">${label}</div>`).join('')}</div></div><button class="btn-primary" onclick="saveNewEvent()">Speichern</button><button class="btn-secondary" onclick="closeModal()">Abbrechen</button></div></div>`;
+  document.getElementById('modalContainer').innerHTML=html;
+}
+
+function showAddStudyModal(semId){
+  let sem=semesters.find(s=>s.id===semId);
+  let swatches=COLORS.map(col=>`<div class="color-swatch${col===COLORS[1]?' selected':''}" style="background:${col};border-color:${col===COLORS[1]?'#fff':'transparent'}" id="ssw_${col.slice(1)}" onclick="selectEventColor('${col}')"></div>`).join('');
+  let html=`<div class="modal-overlay" onclick="closeModal(event)"><div class="modal" onclick="event.stopPropagation()"><div class="modal-handle"></div><div class="modal-title">Termin: ${sem?sem.name.split('–')[0].trim():''}</div><div class="form-group"><label class="form-label">Titel</label><input class="form-input" id="stTitle" placeholder="z.B. Vorlesung Mathe" /></div><div class="form-group"><label class="form-label">Wochentag</label><div class="chip-row">${['Mo','Di','Mi','Do','Fr','Sa','So'].map(d=>`<div class="chip" id="dchip_${d}" onclick="selectDay('${d}')">${d}</div>`).join('')}</div></div><div class="form-group"><label class="form-label">Uhrzeit</label><input class="form-input" type="time" id="stTime" value="09:00" /></div><div class="form-group"><label class="form-label">Dauer (z.B. 90min)</label><input class="form-input" id="stDuration" placeholder="90min" /></div><div class="form-group"><label class="form-label">Farbe</label><div class="color-picker-row">${swatches}</div></div><div class="form-group"><label class="form-label">Wiederholung</label><div class="chip-row">${REPEAT_OPTS.map(o=>`<div class="chip${o==='Wöchentlich'?' selected':''}" id="srchip_${o.replace(/[^a-z]/gi,'')}" onclick="selectStudyRepeat('${o}')">${o}</div>`).join('')}</div></div><div class="toggle-row"><span style="font-size:13px">🔔 Benachrichtigung</span><div class="toggle" id="sNotifToggle" onclick="this.classList.toggle('on');this.querySelector('.toggle-thumb').style.left=this.classList.contains('on')?'22px':'2px'"><div class="toggle-thumb"></div></div></div><div class="toggle-row"><span style="font-size:13px">📅 Auch im Hauptkalender</span><div class="toggle" id="addToCalToggle" onclick="this.classList.toggle('on');this.querySelector('.toggle-thumb').style.left=this.classList.contains('on')?'22px':'2px'"><div class="toggle-thumb"></div></div></div><button class="btn-primary" onclick="saveStudyEvent(${semId})">Speichern</button><button class="btn-secondary" onclick="closeModal()">Abbrechen</button></div></div>`;
+  document.getElementById('modalContainer').innerHTML=html;
+  window._selectedRepeat='Wöchentlich';window._selectedColor=COLORS[1];
+}
+
+function selectEventColor(col){
+  window._selectedColor=col;
+  document.querySelectorAll('.color-swatch').forEach(s=>{s.style.borderColor='transparent';s.classList.remove('selected');});
+  let el=document.getElementById('sw_'+col.slice(1))||document.getElementById('ssw_'+col.slice(1));
+  if(el){el.style.borderColor='#fff';el.classList.add('selected');}
+}
+function selectRepeat(val){
+  window._selectedRepeat=val;
+  document.querySelectorAll('[id^="rchip_"]').forEach(c=>c.classList.remove('selected'));
+  let el=document.getElementById('rchip_'+val);if(el)el.classList.add('selected');
+}
+function selectStudyRepeat(val){
+  window._selectedRepeat=val;
+  document.querySelectorAll('[id^="srchip_"]').forEach(c=>c.classList.remove('selected'));
+  let el=document.getElementById('srchip_'+val.replace(/[^a-z]/gi,''));if(el)el.classList.add('selected');
+}
+function selectDay(val){
+  window._selectedDay=val;
+  document.querySelectorAll('[id^="dchip_"]').forEach(c=>c.classList.remove('selected'));
+  let el=document.getElementById('dchip_'+val);if(el)el.classList.add('selected');
+}
+function selectNotifTime(val){
+  window._selectedNotifTime=val;
+  document.querySelectorAll('[id^="nchip_"]').forEach(c=>c.classList.remove('selected'));
+  let el=document.getElementById('nchip_'+val);if(el)el.classList.add('selected');
+}
+
+function saveNewEvent(){
+  let title=(document.getElementById('evTitle').value.trim())||'Neuer Termin';
+  let date=document.getElementById('evDate').value;
+  let time=document.getElementById('evTime').value;
+  let calId=parseInt(document.getElementById('evCal').value);
+  let notifTime=window._selectedNotifTime||'none';
+  let notif=notifTime!=='none';
+  let[y,m,d2]=date.split('-').map(Number);let[h,min]=time.split(':').map(Number);
+  let ev={id:'e'+Math.random().toString(36).slice(2),title,date:new Date(y,m-1,d2,h,min),calId,repeat:window._selectedRepeat||'Keine',notification:notif,notifTime,color:window._selectedColor||null};
+  events.push(ev);
+  let notifLabel=notifTime==='0'?'Bei Termin':notifTime==='1440'?'1 Tag vorher':notifTime+'min vorher';
+  if(notif){notifications.push({title:'Erinnerung: '+title,text:fmt(ev.date)+' um '+fmtTime(ev.date)+' Uhr · '+notifLabel,icon:'📅'});document.getElementById('notifDot').style.display='block';}
+  if('Notification' in window&&Notification.permission==='granted'){new Notification('Neuer Termin: '+title,{body:fmt(ev.date)+' um '+fmtTime(ev.date)+' Uhr'});}
+  saveData();closeModal();render();
+}
+
+function saveStudyEvent(semId){
+  let title=(document.getElementById('stTitle').value.trim())||'Neuer Termin';
+  let time=document.getElementById('stTime').value;
+  let duration=(document.getElementById('stDuration').value.trim())||'60min';
+  let notif=document.getElementById('sNotifToggle').classList.contains('on');
+  let addToCal=document.getElementById('addToCalToggle').classList.contains('on');
+  let ev={id:'s'+Math.random().toString(36).slice(2),semId,title,day:window._selectedDay||null,time,duration,repeat:window._selectedRepeat||'Keine',color:window._selectedColor||COLORS[0],notification:notif};
+  studyEvents.push(ev);
+  if(notif){notifications.push({title:'Studium: '+title,text:(ev.day?ev.day+', ':'')+ev.time+' Uhr',icon:'🎓'});document.getElementById('notifDot').style.display='block';}
+  if(addToCal){let sem=semesters.find(s=>s.id===semId);if(sem){let[y,m,d2]=sem.start.split('-').map(Number);let[h,min]=time.split(':').map(Number);events.push({id:'e'+Math.random().toString(36).slice(2),title,date:new Date(y,m-1,d2,h,min),calId:calendars[0]?.id||1,repeat:ev.repeat,notification:notif,color:ev.color});}}
+  saveData();closeModal();render();
+}
+
+function addCalendar(){let name=prompt('Kalendername:');if(!name)return;calendars.push({id:Math.random(),name,color:COLORS[calendars.length%COLORS.length],visible:true,shared:false});saveData();render();}
+function addNewSemester(){let name=prompt('Semestername:');if(!name)return;semesters.unshift({id:Math.random(),name,collapsed:false,start:'2025-10-01',end:'2026-03-31'});saveData();render();}
+function closeModal(event){if(event&&event.target!==event.currentTarget)return;document.getElementById('modalContainer').innerHTML='';}
+
+// Google Sign-In – ersetze mit deiner Client-ID
+const GOOGLE_CLIENT_ID = '356668094371-8t85j711qgd6o2cmun4sauaegk27pllh.apps.googleusercontent.com';
+const GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
+
+window._googleUser = null;
+window._googleCals = [];
+window._googleToken = null;
+
+function startGoogleSignIn(){
+  if(typeof google==='undefined'){alert('Google Sign-In konnte nicht geladen werden.');return;}
+  google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: GCAL_SCOPE,
+    callback: async (tokenResponse)=>{
+      if(tokenResponse.error){console.error(tokenResponse);return;}
+      window._googleToken = tokenResponse.access_token;
+      await fetchGoogleUserInfo();
+      await fetchGoogleCalendars();
+      saveData();
+      render();
+    }
+  }).requestAccessToken();
+}
+
+async function fetchGoogleUserInfo(){
+  try{
+    let r=await fetch('https://www.googleapis.com/oauth2/v2/userinfo',{headers:{Authorization:'Bearer '+window._googleToken}});
+    let d=await r.json();
+    window._googleUser={name:d.name,email:d.email,picture:d.picture};
+  }catch(e){console.error('userinfo:',e);}
+}
+
+async function fetchGoogleCalendars(){
+  try{
+    let r=await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList',{headers:{Authorization:'Bearer '+window._googleToken}});
+    let d=await r.json();
+    if(!d.items){console.warn('calendarList:',d);return;}
+    // Bestehende Farben merken (damit Nutzer-Änderungen erhalten bleiben)
+    let existingColors={};
+    (window._googleCals||[]).forEach(gc=>{existingColors[gc.id]=gc.color;});
+    window._googleCals=d.items.map(cal=>({
+      id: cal.id,
+      name: cal.summary,
+      color: existingColors[cal.id] || cal.backgroundColor || '#1a73e8',
+      originalColor: cal.backgroundColor || '#1a73e8',
+      accessRole: cal.accessRole,
+      visible: true,
+    }));
+    // Events aus Google Kalender laden
+    await fetchGoogleEvents();
+  }catch(e){console.error('calendarList:',e);}
+}
+
+async function fetchGoogleEvents(){
+  if(!window._googleCals||!window._googleToken)return;
+  // Alte Google-Events entfernen
+  events=events.filter(e=>!e.googleCalId);
+  let now=new Date();
+  let timeMin=new Date(now.getFullYear(),now.getMonth()-1,1).toISOString();
+  let timeMax=new Date(now.getFullYear(),now.getMonth()+3,1).toISOString();
+  for(let gc of window._googleCals){
+    if(!gc.visible)continue;
+    try{
+      let url=`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(gc.id)}/events?timeMin=${timeMin}&timeMax=${timeMax}&singleEvents=true&orderBy=startTime&maxResults=100`;
+      let r=await fetch(url,{headers:{Authorization:'Bearer '+window._googleToken}});
+      let d=await r.json();
+      if(!d.items)continue;
+      d.items.forEach(item=>{
+        if(!item.start)return;
+        let start=item.start.dateTime?new Date(item.start.dateTime):new Date(item.start.date);
+        events.push({
+          id:'g'+item.id,
+          title:item.summary||'(kein Titel)',
+          date:start,
+          calId: -1,
+          googleCalId: gc.id,
+          repeat:'Keine',
+          notification:false,
+          color: gc.color,
+        });
+      });
+    }catch(e){console.error('events for',gc.id,e);}
+  }
+  saveData();
+}
+
+function googleSignOut(){
+  if(typeof google!=='undefined') google.accounts.id.disableAutoSelect();
+  window._googleUser=null;
+  window._googleCals=[];
+  window._googleToken=null;
+  // Google-Events entfernen
+  events=events.filter(e=>!e.googleCalId);
+  localStorage.removeItem('kal_googleUser');
+  localStorage.removeItem('kal_googleCals');
+  localStorage.removeItem('kal_googleToken');
+  saveData();render();
+}
+
+// Beim Start: Token war gespeichert → Kalender neu laden (Token evtl. abgelaufen, dann re-auth nötig)
+async function tryRestoreGoogleSession(){
+  if(window._googleUser && window._googleToken){
+    // Prüfen ob Token noch gültig
+    try{
+      let r=await fetch('https://www.googleapis.com/oauth2/v2/userinfo',{headers:{Authorization:'Bearer '+window._googleToken}});
+      if(r.ok){
+        await fetchGoogleCalendars();
+        render();
+        return;
+      }
+    }catch(e){}
+    // Token abgelaufen – stille Re-Auth versuchen
+    if(typeof google!=='undefined'){
+      google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: GCAL_SCOPE,
+        prompt:'',
+        callback: async(tr)=>{
+          if(tr.error)return;
+          window._googleToken=tr.access_token;
+          await fetchGoogleCalendars();
+          saveData();render();
+        }
+      }).requestAccessToken();
+    }
+  }
+}
+
+if('Notification' in window&&Notification.permission==='default'){
+  setTimeout(()=>{Notification.requestPermission();},2000);
+}
+loadData();
+currentDate=new Date(today);
+render();
+// Google Session nach Seitenlade wiederherstellen (async, kein Blockieren)
+setTimeout(()=>tryRestoreGoogleSession(),500);
+</script>
+</body>
+</html>
