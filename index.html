@@ -49,10 +49,10 @@ button{cursor:pointer;border:none;background:none;color:inherit;font-family:inhe
 .week-header-day.today-col{color:var(--acc);font-weight:700}
 .week-header-day .day-num{font-size:13px;font-weight:600;display:block;width:24px;height:24px;line-height:24px;margin:2px auto 0;border-radius:50%}
 .week-header-day.today-col .day-num{background:var(--acc);color:#fff}
-.week-time-col{font-size:9px;color:var(--text3);text-align:right;padding-right:4px;padding-top:2px;border-right:1px solid var(--border)}
-.week-row{display:grid;grid-template-columns:44px repeat(7,1fr);border-bottom:1px solid var(--border);min-height:42px}
-.week-cell{border-left:1px solid var(--border);position:relative;min-height:42px}
-.week-event{border-radius:4px;padding:2px 3px;font-size:9px;font-weight:600;margin:1px 2px;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.week-time-col{font-size:9px;color:var(--text3);text-align:right;padding-right:4px;padding-top:2px;border-right:1px solid var(--border);height:48px;box-sizing:border-box;flex-shrink:0}
+.week-row{display:grid;grid-template-columns:44px repeat(7,1fr);border-bottom:1px solid var(--border);height:48px}
+.week-cell{border-left:1px solid var(--border);position:relative;height:48px;overflow:hidden}
+.week-event{border-radius:4px;padding:2px 3px;font-size:9px;font-weight:600;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;position:absolute;left:1px;right:1px;z-index:2;box-sizing:border-box}
 .month-grid-header{display:grid;grid-template-columns:repeat(7,1fr);background:var(--bg1);border-bottom:1px solid var(--border)}
 .month-grid-header div{text-align:center;font-size:10px;color:var(--text2);font-weight:600;padding:4px 2px}
 .month-view-wrapper{display:flex;flex-direction:column;height:100%}
@@ -262,7 +262,18 @@ function isToday(d){return sameDay(d,today)}
 function fmt(d){return d.getDate()+'.'+(d.getMonth()+1)+'.'+d.getFullYear()}
 function fmtTime(d){return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 function getVisibleCals(){return calendars.filter(c=>c.visible)}
-function getCalColor(calId,override){if(override)return override;let c=calendars.find(c=>c.id===calId);return c?c.color:'#6c6cff'}
+function getCalColor(calId,googleCalIdOrOverride,colorOverride){
+  // called as getCalColor(calId, googleCalId, color) from week view
+  // or getCalColor(calId, color) from month/other
+  let override=colorOverride!==undefined?colorOverride:googleCalIdOrOverride;
+  if(override&&override.startsWith&&override.startsWith('#'))return override;
+  // google cal color
+  if(googleCalIdOrOverride&&typeof googleCalIdOrOverride==='string'&&!googleCalIdOrOverride.startsWith('#')){
+    let gc=(window._googleCals||[]).find(g=>g.id===googleCalIdOrOverride);
+    if(gc)return gc.color;
+  }
+  let c=calendars.find(c=>c.id===calId);return c?c.color:'#6c6cff';
+}
 function getTextColor(hex){let r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return(r*299+g*587+b*114)/1000>128?'#111':'#fff'}
 
 function getEventsForDay(dt){
@@ -341,19 +352,32 @@ function render(){
 }
 
 function renderWeek(){
+  const ROW_H=48; // px per hour, must match CSS
   let ws=getWeekStart(currentDate);
   let days=[];for(let i=0;i<7;i++){let d=new Date(ws);d.setDate(ws.getDate()+i);days.push(d);}
   let hours=[7,8,9,10,11,12,13,14,15,16,17,18,19,20];
   let h='<div class="week-header"><div style="border-right:1px solid var(--border);padding:6px 2px;font-size:9px;color:var(--text3)"></div>';
   days.forEach((d,i)=>{let cls='week-header-day'+(isToday(d)?' today-col':'');h+=`<div class="${cls}"><span style="font-size:9px">${WEEKDAYS[i]}</span><span class="day-num">${d.getDate()}</span></div>`;});
   h+='</div>';
-  hours.forEach(hr=>{
+  // Build per-day event list once
+  let dayEvts=days.map(d=>getEventsForDay(d));
+  hours.forEach((hr,ri)=>{
     h+=`<div class="week-row"><div class="week-time-col">${hr}:00</div>`;
-    days.forEach(d=>{
-      let evts=getEventsForDay(d).filter(e=>e.date.getHours()===hr);
+    days.forEach((d,di)=>{
       let col=isToday(d)?'background:rgba(108,108,255,0.05)':'';
       h+=`<div class="week-cell" style="${col}">`;
-      evts.forEach(e=>{let bg=getCalColor(e.calId,e.color);let tc=getTextColor(bg);h+=`<div class="week-event" style="background:${bg};color:${tc}" onclick="showEvent('${e.id}')">${e.title}</div>`;});
+      // Only render events that START in this hour (avoid duplicates)
+      dayEvts[di].filter(e=>e.date.getHours()===hr).forEach(e=>{
+        let bg=getCalColor(e.calId,e.googleCalId,e.color);
+        let tc=getTextColor(bg);
+        // duration: use endDate if available, else 1h default
+        let endDate=e.endDate?new Date(e.endDate):null;
+        let durH=endDate?((endDate-e.date)/3600000):1;
+        durH=Math.max(0.5,Math.min(durH,hours[hours.length-1]+1-hr));
+        let topPx=Math.round((e.date.getMinutes()/60)*ROW_H);
+        let heightPx=Math.max(16,Math.round(durH*ROW_H)-2);
+        h+=`<div class="week-event" style="background:${bg};color:${tc};top:${topPx}px;height:${heightPx}px" onclick="showEvent('${e.id}')">${e.title}</div>`;
+      });
       h+='</div>';
     });
     h+='</div>';
@@ -372,8 +396,8 @@ function renderMonth(){
   cells.forEach(({d,other})=>{
     let evts=getEventsForDay(d);let cls='month-cell'+(other?' other-month':'')+(isToday(d)?' today':'');
     h+=`<div class="${cls}" onclick="currentDate=new Date(${d.getFullYear()},${d.getMonth()},${d.getDate()});setView('week')"><span class="day-label">${d.getDate()}</span>`;
-    evts.slice(0,2).forEach(e=>{let bg=getCalColor(e.calId,e.color);let tc=getTextColor(bg);h+=`<div class="month-event-dot" style="background:${bg};color:${tc}">${e.title}</div>`;});
-    if(evts.length>2)h+=`<div class="more-events">+${evts.length-2}</div>`;
+    evts.slice(0,5).forEach(e=>{let bg=getCalColor(e.calId,e.googleCalId,e.color);let tc=getTextColor(bg);h+=`<div class="month-event-dot" style="background:${bg};color:${tc}">${e.title}</div>`;});
+    if(evts.length>5)h+=`<div class="more-events">+${evts.length-5}</div>`;
     h+='</div>';
   });
   return h+'</div></div>';
@@ -460,7 +484,7 @@ function removeNotif(i){notifications.splice(i,1);saveData();render();}
 
 function showEvent(id){
   let e=events.find(ev=>ev.id===id);if(!e)return;
-  let c=calendars.find(c=>c.id===e.calId);let bg=getCalColor(e.calId,e.color);
+  let c=calendars.find(c=>c.id===e.calId);let bg=getCalColor(e.calId,e.googleCalId,e.color);
   let html=`<div class="modal-overlay" onclick="closeModal(event)"><div class="modal" onclick="event.stopPropagation()"><div class="modal-handle"></div><div class="event-detail-color-bar" style="background:${bg}"></div><div class="event-detail-title">${e.title}</div><div class="event-detail-row"><span class="event-detail-icon">📅</span><span class="event-detail-text">${fmt(e.date)}</span></div><div class="event-detail-row"><span class="event-detail-icon">🕐</span><span class="event-detail-text">${fmtTime(e.date)} Uhr</span></div><div class="event-detail-row"><span class="event-detail-icon">📋</span><span class="event-detail-text">${c?c.name:'Unbekannt'}</span></div><div class="event-detail-row"><span class="event-detail-icon">↻</span><span class="event-detail-text">${e.repeat}</span></div><div class="event-detail-row"><span class="event-detail-icon">🔔</span><span class="event-detail-text">Benachrichtigung: ${e.notification?'An':'Aus'}</span></div><div style="display:flex;gap:8px;margin-top:16px"><button onclick="closeModal()" class="btn-secondary" style="flex:1;margin:0">Schließen</button><button onclick="deleteEvent('${e.id}')" class="delete-btn" style="flex:1;margin:0">Löschen</button></div></div></div>`;
   document.getElementById('modalContainer').innerHTML=html;
 }
@@ -484,7 +508,7 @@ function openModal(type,extra){
 function showAddModal(){
   let calOpts=calendars.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
   let swatches=COLORS.map(col=>`<div class="color-swatch" style="background:${col}" id="sw_${col.slice(1)}" onclick="selectEventColor('${col}')"></div>`).join('');
-  let html=`<div class="modal-overlay" onclick="closeModal(event)"><div class="modal" onclick="event.stopPropagation()"><div class="modal-handle"></div><div class="modal-title">Neuer Termin</div><div class="form-group"><label class="form-label">Titel</label><input class="form-input" id="evTitle" placeholder="Terminname..." /></div><div class="form-group"><label class="form-label">Datum</label><input class="form-input" type="date" id="evDate" value="${today.toISOString().slice(0,10)}" /></div><div class="form-group"><label class="form-label">Uhrzeit</label><input class="form-input" type="time" id="evTime" value="09:00" /></div><div class="form-group"><label class="form-label">Kalender</label><select class="form-select" id="evCal">${calOpts}</select></div><div class="form-group"><label class="form-label">Farbe</label><div class="color-picker-row">${swatches}</div></div><div class="form-group"><label class="form-label">Wiederholung</label><div class="chip-row">${['Keine','Täglich','Wöchentlich','Monatlich'].map(o=>`<div class="chip${o==='Keine'?' selected':''}" id="rchip_${o}" onclick="selectRepeat('${o}')">${o}</div>`).join('')}</div></div><div class="form-group"><label class="form-label">🔔 Benachrichtigung</label><div class="chip-row">${[['Keine','none'],['Bei Termin','0'],['5 Min vorher','5'],['15 Min vorher','15'],['30 Min vorher','30'],['1 Std vorher','60'],['1 Tag vorher','1440']].map(([label,val])=>`<div class="chip${val==='none'?' selected':''}" id="nchip_${val}" onclick="selectNotifTime('${val}')">${label}</div>`).join('')}</div></div><button class="btn-primary" onclick="saveNewEvent()">Speichern</button><button class="btn-secondary" onclick="closeModal()">Abbrechen</button></div></div>`;
+  let html=`<div class="modal-overlay" onclick="closeModal(event)"><div class="modal" onclick="event.stopPropagation()"><div class="modal-handle"></div><div class="modal-title">Neuer Termin</div><div class="form-group"><label class="form-label">Titel</label><input class="form-input" id="evTitle" placeholder="Terminname..." /></div><div class="form-group"><label class="form-label">Datum</label><input class="form-input" type="date" id="evDate" value="${today.toISOString().slice(0,10)}" /></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="form-group"><label class="form-label">Von</label><input class="form-input" type="time" id="evTime" value="09:00" /></div><div class="form-group"><label class="form-label">Bis</label><input class="form-input" type="time" id="evEndTime" value="10:00" /></div></div><div class="form-group"><label class="form-label">Kalender</label><select class="form-select" id="evCal">${calOpts}</select></div><div class="form-group"><label class="form-label">Farbe</label><div class="color-picker-row">${swatches}</div></div><div class="form-group"><label class="form-label">Wiederholung</label><div class="chip-row">${['Keine','Täglich','Wöchentlich','Monatlich'].map(o=>`<div class="chip${o==='Keine'?' selected':''}" id="rchip_${o}" onclick="selectRepeat('${o}')">${o}</div>`).join('')}</div></div><div class="form-group"><label class="form-label">🔔 Benachrichtigung</label><div class="chip-row">${[['Keine','none'],['Bei Termin','0'],['5 Min vorher','5'],['15 Min vorher','15'],['30 Min vorher','30'],['1 Std vorher','60'],['1 Tag vorher','1440']].map(([label,val])=>`<div class="chip${val==='none'?' selected':''}" id="nchip_${val}" onclick="selectNotifTime('${val}')">${label}</div>`).join('')}</div></div><button class="btn-primary" onclick="saveNewEvent()">Speichern</button><button class="btn-secondary" onclick="closeModal()">Abbrechen</button></div></div>`;
   document.getElementById('modalContainer').innerHTML=html;
 }
 
@@ -527,11 +551,14 @@ function saveNewEvent(){
   let title=(document.getElementById('evTitle').value.trim())||'Neuer Termin';
   let date=document.getElementById('evDate').value;
   let time=document.getElementById('evTime').value;
+  let endTime=document.getElementById('evEndTime').value;
   let calId=parseInt(document.getElementById('evCal').value);
   let notifTime=window._selectedNotifTime||'none';
   let notif=notifTime!=='none';
   let[y,m,d2]=date.split('-').map(Number);let[h,min]=time.split(':').map(Number);
-  let ev={id:'e'+Math.random().toString(36).slice(2),title,date:new Date(y,m-1,d2,h,min),calId,repeat:window._selectedRepeat||'Keine',notification:notif,notifTime,color:window._selectedColor||null};
+  let[eh,emin]=endTime.split(':').map(Number);
+  let endDate=new Date(y,m-1,d2,eh,emin);
+  let ev={id:'e'+Math.random().toString(36).slice(2),title,date:new Date(y,m-1,d2,h,min),endDate:endDate.toISOString(),calId,repeat:window._selectedRepeat||'Keine',notification:notif,notifTime,color:window._selectedColor||null};
   events.push(ev);
   let notifLabel=notifTime==='0'?'Bei Termin':notifTime==='1440'?'1 Tag vorher':notifTime+'min vorher';
   if(notif){notifications.push({title:'Erinnerung: '+title,text:fmt(ev.date)+' um '+fmtTime(ev.date)+' Uhr · '+notifLabel,icon:'📅'});document.getElementById('notifDot').style.display='block';}
@@ -626,10 +653,12 @@ async function fetchGoogleEvents(){
       d.items.forEach(item=>{
         if(!item.start)return;
         let start=item.start.dateTime?new Date(item.start.dateTime):new Date(item.start.date);
+        let end=item.end?(item.end.dateTime?new Date(item.end.dateTime):new Date(item.end.date)):null;
         events.push({
           id:'g'+item.id,
           title:item.summary||'(kein Titel)',
           date:start,
+          endDate:end?end.toISOString():null,
           calId: -1,
           googleCalId: gc.id,
           repeat:'Keine',
